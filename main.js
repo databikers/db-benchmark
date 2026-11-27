@@ -197,7 +197,8 @@ async function benchmarkDianaDb() {
 const RUNNERS = { mongodb: benchmarkMongo, dianadb: benchmarkDianaDb, postgres: benchmarkPostgres };
 
 (async () => {
-  console.log(`${DOCS} documents, ${EXPECTED} of them named "${NAME}"; the query runs ${QUERY_RUNS} times\n`);
+  console.log(`${DOCS} documents, ${EXPECTED} of them named "${NAME}"; the query runs ${QUERY_RUNS} times`);
+  console.log('MongoDB is measured twice for inserts: with its default, and with "j: true" (explained below).\n');
   const results = {};
   for (const name of ONLY) {
     if (!RUNNERS[name]) {
@@ -218,6 +219,13 @@ const RUNNERS = { mongodb: benchmarkMongo, dianadb: benchmarkDianaDb, postgres: 
       ]),
     ),
   );
+  console.log('Each insert waits for its answer before the next one is sent.');
+  console.log('  PostgreSQL and DianaDB answer after the write is on disk.');
+  if (results['MongoDB']) {
+    console.log('  MongoDB          answers before that: its journal reaches the disk within 100 ms (the default).');
+    console.log('  MongoDB (j: true) waits for the journal on disk first. Compare this row with the other two.');
+  }
+  console.log('');
   console.log(`Query: name = "${NAME}", newest first, skip ${SKIP}, limit ${LIMIT} (ms)`);
   console.table(
     Object.fromEntries(
@@ -235,6 +243,11 @@ const RUNNERS = { mongodb: benchmarkMongo, dianadb: benchmarkDianaDb, postgres: 
         ]),
     ),
   );
+  console.log('first run: the first time the query is sent. median and p95: of the next runs, after a warm-up.');
+  console.log('The last two columns: the same query after an index on "name" was created.');
+  console.log('  DianaDB stores every property with its index, so its numbers are always "with an index":');
+  console.log('  compare them with the last two columns of the others. Their first columns scan every document.');
+  console.log('');
   const summary = { date: new Date().toISOString(), node: process.version, documents: DOCS, queryRuns: QUERY_RUNS, results };
   writeFileSync('results.json', `${JSON.stringify(summary, null, 2)}\n`);
   console.log('Written to results.json');
